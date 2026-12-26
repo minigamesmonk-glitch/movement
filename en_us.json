@@ -1,0 +1,10 @@
+{
+  "category.tacticalmovement": "Tactical Movement",
+  "key.tacticalmovement.lean_left": "Lean left",
+  "key.tacticalmovement.lean_right": "Lean right",
+  "key.tacticalmovement.cycle_stance": "Cycle stance",
+  "key.tacticalmovement.vault": "Vault",
+  "hint.tacticalmovement.lean": "Lean: hold Z or X. The camera rolls and you move a little slower.",
+  "hint.tacticalmovement.stance": "Stance: V cycles stand, crouch and prone.",
+  "hint.tacticalmovement.vault": "Vault: jump into a low ledge, or press Left Alt."
+}

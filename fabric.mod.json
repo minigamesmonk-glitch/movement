@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "tacticalmovement",
+  "version": "${version}",
+  "name": "Tactical Movement",
+  "description": "Deliberate, cover-driven movement for tactical PvP: sprint leaning, stances, vaulting and weighted acceleration.",
+  "authors": [
+    "Tactical Movement contributors"
+  ],
+  "contact": {},
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.tacticalmovement.TacticalMovement"
+    ],
+    "client": [
+      "com.tacticalmovement.TacticalMovementClient"
+    ]
+  },
+  "mixins": [
+    "tacticalmovement.mixins.json",
+    {
+      "config": "tacticalmovement.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.14",
+    "fabric-api": "*",
+    "minecraft": "~1.21.6",
+    "java": ">=21"
+  }
+}
