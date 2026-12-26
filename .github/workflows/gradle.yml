@@ -1,0 +1,1452 @@
+# This workflow uses actions that are not certified by GitHub.
+# They are provided by a third-party and are governed by
+# separate terms of service, privacy policy, and support
+# documentation.
+# This workflow will build a Java project with Gradle andplugins {
+    id 'fabric-loom' version "${loom_version}"
+    id 'maven-publish'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+}
+
+processResources {
+    inputs.property "version", project.version
+
+    filesMatching("fabric.mod.json") {
+        expand "version": project.version
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.encoding = "UTF-8"
+    it.options.release = 21
+}
+
+java {
+    withSourcesJar()
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+jar {
+    from("LICENSE") {
+        rename { "${it}_${project.base.archivesName.get()}" }
+    }
+}
+
+pluginManagement {
+    repositories {
+        maven {
+            name = 'Fabric'
+            url = 'https://maven.fabricmc.net/'
+        }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+rootProject.name = 'tacticalmovement'
+
+# Gradle
+org.gradle.jvmargs=-Xmx2G
+org.gradle.parallel=true
+
+# Minecraft / Fabric — verified for 1.21.6
+minecraft_version=1.21.6
+yarn_mappings=1.21.6+build.1
+loader_version=0.16.14
+loom_version=1.11-SNAPSHOT
+fabric_version=0.127.1+1.21.6
+
+# Mod
+mod_version=1.0.0
+maven_group=com.tacticalmovement
+archives_base_name=tacticalmovement
+
+distributionBase=GRADLE_USER_HOME
+distributionPath=wrapper/dists
+distributionUrl=https\://services.gradle.org/distributions/gradle-8.14-bin.zip
+networkTimeout=10000
+validateDistributionUrl=true
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+
+# Builds the mod on GitHub's servers, so no local Java or Gradle is needed.
+# The finished jar is attached to each run as the "tacticalmovement" artifact.
+name: Build mod
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14'
+      - run: gradle build --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tacticalmovement
+          path: build/libs/*.jar
+          if-no-files-found: error
+
+# Gradle
+.gradle/
+build/
+out/
+classes/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# Loom
+run/
+remappedSrc/
+
+# OS
+.DS_Store
+
+# Tactical Movement
+
+A Fabric mod for Minecraft 1.21.6 that adds deliberate, cover-driven movement
+for tactical PvP: sprint leaning, a three-stage stance system, contextual
+vaulting and weighted acceleration.
+
+## Requirements
+
+- JDK 21
+- Gradle 8.14 (needed once, to create the wrapper)
+- Minecraft 1.21.6, Fabric Loader 0.16.14+, Fabric API 0.127.1+1.21.6
+
+## Build
+
+    gradle wrapper --gradle-version 8.14
+    ./gradlew build
+
+The remapped jar lands in build/libs/ and is the file players install.
+Use the -sources jar only for development.
+
+## Run
+
+    ./gradlew runClient
+    ./gradlew runServer
+
+## Configure
+
+config/tacticalmovement.json is written on first launch.
+Reload it with /tacticalreload (client) or /tactical reload (server, op level 2).
+
+## Licence
+
+MIT. Original code; no assets or content from any commercial game.
+
+MIT License
+
+Copyright (c) 2026 Tactical Movement contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+{
+  "schemaVersion": 1,
+  "id": "tacticalmovement",
+  "version": "${version}",
+  "name": "Tactical Movement",
+  "description": "Deliberate, cover-driven movement for tactical PvP: sprint leaning, stances, vaulting and weighted acceleration.",
+  "authors": [
+    "Tactical Movement contributors"
+  ],
+  "contact": {},
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.tacticalmovement.TacticalMovement"
+    ],
+    "client": [
+      "com.tacticalmovement.TacticalMovementClient"
+    ]
+  },
+  "mixins": [
+    "tacticalmovement.mixins.json",
+    {
+      "config": "tacticalmovement.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.14",
+    "fabric-api": "*",
+    "minecraft": "~1.21.6",
+    "java": ">=21"
+  }
+}
+
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.tacticalmovement.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "PlayerEntityMixin",
+    "LivingEntityMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
+
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.tacticalmovement.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "CameraMixin",
+    "TravelMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
+
+{
+  "category.tacticalmovement": "Tactical Movement",
+  "key.tacticalmovement.lean_left": "Lean left",
+  "key.tacticalmovement.lean_right": "Lean right",
+  "key.tacticalmovement.cycle_stance": "Cycle stance",
+  "key.tacticalmovement.vault": "Vault",
+  "hint.tacticalmovement.lean": "Lean: hold Z or X. The camera rolls and you move a little slower.",
+  "hint.tacticalmovement.stance": "Stance: V cycles stand, crouch and prone.",
+  "hint.tacticalmovement.vault": "Vault: jump into a low ledge, or press Left Alt."
+}
+
+package com.tacticalmovement;
+
+import com.tacticalmovement.config.TacticalConfig;
+import com.tacticalmovement.movement.TacticalStateManager;
+import com.tacticalmovement.network.ModNetworking;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.minecraft.server.command.CommandManager;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Common entrypoint. Runs on both the client and a dedicated server.
+ *
+ * <p>Responsibilities: read the config, register the payload types and their
+ * server-side handlers, re-assert the stance pose after vanilla has ticked the
+ * player, and expose an operator command to reload the config.
+ */
+public final class TacticalMovement implements ModInitializer {
+    public static final String MOD_ID = "tacticalmovement";
+    public static final Logger LOGGER = LoggerFactory.getLogger("Tactical Movement");
+
+    public static Identifier id(String path) {
+        return Identifier.of(MOD_ID, path);
+    }
+
+    @Override
+    public void onInitialize() {
+        TacticalConfig.load();
+        ModNetworking.registerCommon();
+
+        // Vanilla recomputes the player pose every tick. Re-asserting ours after
+        // the server tick is cheaper and far less invasive than a mixin on
+        // PlayerEntity#updatePose, and it keeps the synced pose authoritative.
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            TacticalStateManager.tickCooldowns();
+            for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+                TacticalStateManager.applyPose(player);
+            }
+        });
+
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
+                TacticalStateManager.reset(handler.getPlayer().getUuid()));
+
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
+                dispatcher.register(CommandManager.literal("tactical")
+                        .requires(source -> source.hasPermissionLevel(2))
+                        .then(CommandManager.literal("reload").executes(context -> {
+                            TacticalConfig.load();
+                            context.getSource().sendFeedback(
+                                    () -> Text.literal("Tactical Movement: config reloaded."), true);
+                            return 1;
+                        }))));
+    }
+}
+
+package com.tacticalmovement.config;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParseException;
+import com.tacticalmovement.TacticalMovement;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/**
+ * Every tunable value lives here, in config/tacticalmovement.json.
+ *
+ * <p>The defaults are tuned for casual skirmishes in buildings and corridors:
+ * modest lean angles, a short vault reach, and stance speeds that stay usable
+ * rather than punishing.
+ *
+ * <p>Both sides read this object. The client owns its file; the server owns its
+ * own, and only the server's values gate what it will accept over the network.
+ */
+public final class TacticalConfig {
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final String FILE_NAME = "tacticalmovement.json";
+
+    private static TacticalConfig instance = new TacticalConfig();
+
+    // --- feature toggles ---------------------------------------------------
+    public boolean enableLean = true;
+    public boolean enableStances = true;
+    public boolean enableProne = true;
+    public boolean enableVault = true;
+    public boolean enableWeightedMovement = true;
+    public boolean enableHints = true;
+
+    // --- stance speeds, as multipliers on the vanilla speed attribute ------
+    public double crouchSpeed = 0.60;
+    public double proneSpeed = 0.28;
+
+    // --- leaning -----------------------------------------------------------
+    public double leanAngleDegrees = 10.0;
+    public double leanSpeedPenalty = 0.90;
+    public double leanSmoothing = 0.25;
+
+    // --- weighted movement: 1.0 is vanilla's instant response --------------
+    public double groundAcceleration = 0.45;
+    public double groundDeceleration = 0.60;
+    public double airControl = 0.18;
+
+    // --- vaulting ----------------------------------------------------------
+    public double vaultMinHeight = 0.5;
+    public double vaultMaxHeight = 1.25;
+    public double vaultReach = 1.4;
+    public double vaultImpulse = 0.30;
+    public int vaultCooldownTicks = 12;
+
+    // --- stance geometry, in metres ---------------------------------------
+    public double crouchHeight = 1.40;
+    public double crouchEyeHeight = 1.20;
+    public double proneHeight = 0.60;
+    public double proneEyeHeight = 0.40;
+
+    public TacticalConfig() {
+        // Public no-arg constructor: Gson needs to instantiate the class.
+    }
+
+    public static TacticalConfig get() {
+        return instance;
+    }
+
+    public static void load() {
+        Path path = FabricLoader.getInstance().getConfigDir().resolve(FILE_NAME);
+        try {
+            if (Files.exists(path)) {
+                try (Reader reader = Files.newBufferedReader(path)) {
+                    TacticalConfig parsed = GSON.fromJson(reader, TacticalConfig.class);
+                    if (parsed != null) {
+                        instance = parsed;
+                    }
+                }
+            }
+            // Write back so a fresh install gets a complete, commented-by-shape file.
+            instance.save();
+        } catch (IOException | JsonParseException e) {
+            TacticalMovement.LOGGER.warn("Could not read {}, keeping current values", FILE_NAME, e);
+        }
+    }
+
+    public void save() {
+        Path path = FabricLoader.getInstance().getConfigDir().resolve(FILE_NAME);
+        try {
+            Files.createDirectories(path.getParent());
+            try (Writer writer = Files.newBufferedWriter(path)) {
+                GSON.toJson(this, writer);
+            }
+        } catch (IOException e) {
+            TacticalMovement.LOGGER.warn("Could not write {}", FILE_NAME, e);
+        }
+    }
+}
+
+package com.tacticalmovement.movement;
+
+import net.minecraft.entity.EntityPose;
+
+/**
+ * The stance a player is in.
+ *
+ * <p>Each stance maps to a vanilla pose rather than a custom one: crouch uses
+ * CROUCHING and prone uses SWIMMING. Vanilla already syncs poses to every
+ * tracking client and already sizes the hitbox for them, so the hitbox a
+ * second player sees is correct without any custom packet.
+ */
+public enum Stance {
+    STANDING,
+    CROUCHED,
+    PRONE;
+
+    public static Stance byId(byte id) {
+        return switch (id) {
+            case 1 -> CROUCHED;
+            case 2 -> PRONE;
+            default -> STANDING;
+        };
+    }
+
+    public static Stance fromPose(EntityPose pose) {
+        if (pose == EntityPose.CROUCHING) {
+            return CROUCHED;
+        }
+        if (pose == EntityPose.SWIMMING) {
+            return PRONE;
+        }
+        return STANDING;
+    }
+
+    public byte id() {
+        return (byte) this.ordinal();
+    }
+
+    /** Cycles standing -> crouched -> prone -> standing. */
+    public Stance next(boolean proneAllowed) {
+        return switch (this) {
+            case STANDING -> CROUCHED;
+            case CROUCHED -> proneAllowed ? PRONE : STANDING;
+            case PRONE -> STANDING;
+        };
+    }
+}
+
+package com.tacticalmovement.movement;
+
+/**
+ * Lean direction.
+ *
+ * <p>Leaning is a first-person camera effect plus a small mobility cost. It
+ * deliberately does not move the hitbox: a lean that shifted your collision box
+ * would let a player peek through a wall they cannot see through, and it would
+ * be trivially desynced from the server.
+ */
+public enum Lean {
+    NONE,
+    LEFT,
+    RIGHT;
+
+    public static Lean byId(byte id) {
+        return switch (id) {
+            case 1 -> LEFT;
+            case 2 -> RIGHT;
+            default -> NONE;
+        };
+    }
+
+    public byte id() {
+        return (byte) this.ordinal();
+    }
+
+    /** +1 for a left roll, -1 for a right roll, 0 for level. */
+    public float sign() {
+        return switch (this) {
+            case LEFT -> 1.0f;
+            case RIGHT -> -1.0f;
+            case NONE -> 0.0f;
+        };
+    }
+}
+
+package com.tacticalmovement.movement;
+
+/** Per-player state that is not already covered by a vanilla synced field. */
+public final class TacticalState {
+    private Stance stance = Stance.STANDING;
+    private Lean lean = Lean.NONE;
+    private int vaultCooldown;
+
+    public Stance stance() {
+        return stance;
+    }
+
+    public void setStance(Stance stance) {
+        this.stance = stance;
+    }
+
+    public Lean lean() {
+        return lean;
+    }
+
+    public void setLean(Lean lean) {
+        this.lean = lean;
+    }
+
+    public int vaultCooldown() {
+        return vaultCooldown;
+    }
+
+    public void setVaultCooldown(int ticks) {
+        this.vaultCooldown = Math.max(0, ticks);
+    }
+
+    public void tick() {
+        if (vaultCooldown > 0) {
+            vaultCooldown--;
+        }
+    }
+}
+
+package com.tacticalmovement.movement;
+
+import com.tacticalmovement.config.TacticalConfig;
+import net.minecraft.entity.EntityPose;
+import net.minecraft.server.network.ServerPlayerEntity;
+
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Holds one {@link TacticalState} per player UUID and owns the single place
+ * where the server turns that state into a vanilla pose.
+ */
+public final class TacticalStateManager {
+    private static final Map<UUID, TacticalState> STATES = new ConcurrentHashMap<>();
+
+    private TacticalStateManager() {
+    }
+
+    public static TacticalState get(UUID uuid) {
+        return STATES.computeIfAbsent(uuid, key -> new TacticalState());
+    }
+
+    public static void reset(UUID uuid) {
+        STATES.remove(uuid);
+    }
+
+    public static void tickCooldowns() {
+        for (TacticalState state : STATES.values()) {
+            state.tick();
+        }
+    }
+
+    /** Applies the stored stance as a vanilla pose. Called every server tick. */
+    public static void applyPose(ServerPlayerEntity player) {
+        if (!TacticalConfig.get().enableStances) {
+            return;
+        }
+        EntityPose target = switch (get(player.getUuid()).stance()) {
+            case CROUCHED -> EntityPose.CROUCHING;
+            case PRONE -> EntityPose.SWIMMING;
+            case STANDING -> EntityPose.STANDING;
+        };
+        if (player.getPose() != target) {
+            player.setPose(target);
+        }
+    }
+}
+
+package com.tacticalmovement.vault;
+
+import com.tacticalmovement.config.TacticalConfig;
+import net.minecraft.block.BlockState;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
+
+/**
+ * Finds a ledge the player could mantle onto.
+ *
+ * <p>The search is deliberately shallow: probe forward in short steps up to
+ * {@code vaultReach}, take the highest solid block in that column, and accept it
+ * only if the rise sits inside the configured height window and the two blocks
+ * above the landing space are empty. That last check is what stops a vault from
+ * posting the player into a ceiling — the common failure case in corridors.
+ *
+ * <p>The same code runs on the client (to decide whether to send a request) and
+ * on the server (to decide whether to honour it).
+ */
+public final class VaultFinder {
+    public record Ledge(BlockPos landing, double height) {
+    }
+
+    private VaultFinder() {
+    }
+
+    public static Ledge find(World world, PlayerEntity player) {
+        TacticalConfig config = TacticalConfig.get();
+        Vec3d feet = player.getPos();
+        Vec3d look = Vec3d.fromPolar(0.0f, player.getYaw());
+        Vec3d direction = new Vec3d(look.x, 0.0, look.z);
+
+        if (direction.lengthSquared() < 1.0E-4) {
+            return null;
+        }
+        direction = direction.normalize();
+
+        int maxUp = (int) Math.ceil(config.vaultMaxHeight);
+
+        for (double distance = 0.30; distance <= config.vaultReach; distance += 0.20) {
+            BlockPos column = BlockPos.ofFloored(
+                    feet.x + direction.x * distance,
+                    feet.y,
+                    feet.z + direction.z * distance);
+
+            BlockPos landing = highestSolid(world, column, maxUp);
+            if (landing == null) {
+                continue;
+            }
+
+            double rise = landing.getY() + 1.0 - feet.y;
+            if (rise < config.vaultMinHeight || rise > config.vaultMaxHeight) {
+                continue;
+            }
+            if (!hasHeadroom(world, landing)) {
+                continue;
+            }
+            return new Ledge(landing, rise);
+        }
+        return null;
+    }
+
+    private static BlockPos highestSolid(World world, BlockPos column, int maxUp) {
+        for (int dy = maxUp; dy >= -1; dy--) {
+            BlockPos pos = column.up(dy);
+            BlockState state = world.getBlockState(pos);
+            if (state.getCollisionShape(world, pos).isEmpty()) {
+                continue;
+            }
+            return pos;
+        }
+        return null;
+    }
+
+    private static boolean hasHeadroom(World world, BlockPos landing) {
+        return world.isAir(landing.up(1)) && world.isAir(landing.up(2));
+    }
+}
+
+package com.tacticalmovement.network;
+
+import com.tacticalmovement.TacticalMovement;
+import net.minecraft.network.RegistryByteBuf;
+import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.codec.PacketCodecs;
+import net.minecraft.network.packet.CustomPayload;
+
+/** Client to server: the stance the player wants next. */
+public record StancePayload(byte stance) implements CustomPayload {
+    public static final CustomPayload.Id<StancePayload> ID =
+            new CustomPayload.Id<>(TacticalMovement.id("stance"));
+
+    public static final PacketCodec<RegistryByteBuf, StancePayload> CODEC =
+            PacketCodec.tuple(PacketCodecs.BYTE, StancePayload::stance, StancePayload::new);
+
+    @Override
+    public CustomPayload.Id<? extends CustomPayload> getId() {
+        return ID;
+    }
+}
+
+package com.tacticalmovement.network;
+
+import com.tacticalmovement.TacticalMovement;
+import net.minecraft.network.RegistryByteBuf;
+import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.codec.PacketCodecs;
+import net.minecraft.network.packet.CustomPayload;
+
+/**
+ * Client to server: lean direction. Sent on change only, never per tick.
+ *
+ * <p>The server stores it so a server-side rule can react to leaning (for
+ * example refusing it while prone or in water). The camera roll itself is
+ * local, because only the player leaning can see their own horizon tilt.
+ */
+public record LeanPayload(byte lean) implements CustomPayload {
+    public static final CustomPayload.Id<LeanPayload> ID =
+            new CustomPayload.Id<>(TacticalMovement.id("lean"));
+
+    public static final PacketCodec<RegistryByteBuf, LeanPayload> CODEC =
+            PacketCodec.tuple(PacketCodecs.BYTE, LeanPayload::lean, LeanPayload::new);
+
+    @Override
+    public CustomPayload.Id<? extends CustomPayload> getId() {
+        return ID;
+    }
+}
+
+package com.tacticalmovement.network;
+
+import com.tacticalmovement.TacticalMovement;
+import net.minecraft.network.RegistryByteBuf;
+import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.codec.PacketCodecs;
+import net.minecraft.network.packet.CustomPayload;
+
+/**
+ * Server to client: the authoritative stance.
+ *
+ * <p>Needed because the client's own tick calls vanilla's pose update, which
+ * would otherwise overwrite the pose the server sent and make the stance look
+ * like it never changed. The server answers every request — accepted or
+ * rejected — so the client always converges within a tick.
+ */
+public record StanceSyncPayload(byte stance) implements CustomPayload {
+    public static final CustomPayload.Id<StanceSyncPayload> ID =
+            new CustomPayload.Id<>(TacticalMovement.id("stance_sync"));
+
+    public static final PacketCodec<RegistryByteBuf, StanceSyncPayload> CODEC =
+            PacketCodec.tuple(PacketCodecs.BYTE, StanceSyncPayload::stance, StanceSyncPayload::new);
+
+    @Override
+    public CustomPayload.Id<? extends CustomPayload> getId() {
+        return ID;
+    }
+}
+
+package com.tacticalmovement.network;
+
+import com.tacticalmovement.TacticalMovement;
+import net.minecraft.network.RegistryByteBuf;
+import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.packet.CustomPayload;
+
+/**
+ * Client to server: "I want to vault".
+ *
+ * <p>Carries no coordinates on purpose. The server re-runs
+ * {@code VaultFinder} from the player's real position and applies the impulse
+ * itself, so a modified client cannot ask to be flung somewhere it is not
+ * standing.
+ */
+public record VaultRequestPayload() implements CustomPayload {
+    public static final VaultRequestPayload INSTANCE = new VaultRequestPayload();
+
+    public static final CustomPayload.Id<VaultRequestPayload> ID =
+            new CustomPayload.Id<>(TacticalMovement.id("vault_request"));
+
+    public static final PacketCodec<RegistryByteBuf, VaultRequestPayload> CODEC =
+            PacketCodec.unit(INSTANCE);
+
+    @Override
+    public CustomPayload.Id<? extends CustomPayload> getId() {
+        return ID;
+    }
+}
+
+package com.tacticalmovement.network;
+
+import com.tacticalmovement.config.TacticalConfig;
+import com.tacticalmovement.movement.Lean;
+import com.tacticalmovement.movement.Stance;
+import com.tacticalmovement.movement.TacticalState;
+import com.tacticalmovement.movement.TacticalStateManager;
+import com.tacticalmovement.vault.VaultFinder;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.entity.EntityPose;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
+
+/**
+ * Payload registration and the server half of every movement request.
+ *
+ * <p>Rules applied here, all of them cheap enough to run on every packet:
+ * the feature must be enabled, the player must be in a state where the action
+ * makes sense, the world must actually allow it, and any cooldown must be clear.
+ * Anything that fails is dropped silently — the client's next tick reads the
+ * authoritative pose back and corrects itself, so there is no desync to repair.
+ */
+public final class ModNetworking {
+    private ModNetworking() {
+    }
+
+    public static void registerCommon() {
+        PayloadTypeRegistry.playC2S().register(StancePayload.ID, StancePayload.CODEC);
+        PayloadTypeRegistry.playC2S().register(LeanPayload.ID, LeanPayload.CODEC);
+        PayloadTypeRegistry.playC2S().register(VaultRequestPayload.ID, VaultRequestPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(StanceSyncPayload.ID, StanceSyncPayload.CODEC);
+
+        ServerPlayNetworking.registerGlobalReceiver(StancePayload.ID, (payload, context) -> {
+            MinecraftServer server = context.player().getServer();
+            if (server != null) {
+                server.execute(() -> onStance(context.player(), payload));
+            }
+        });
+
+        ServerPlayNetworking.registerGlobalReceiver(LeanPayload.ID, (payload, context) -> {
+            MinecraftServer server = context.player().getServer();
+            if (server != null) {
+                server.execute(() -> onLean(context.player(), payload));
+            }
+        });
+
+        ServerPlayNetworking.registerGlobalReceiver(VaultRequestPayload.ID, (payload, context) -> {
+            MinecraftServer server = context.player().getServer();
+            if (server != null) {
+                server.execute(() -> onVault(context.player()));
+            }
+        });
+    }
+
+    private static void onStance(ServerPlayerEntity player, StancePayload payload) {
+        TacticalConfig config = TacticalConfig.get();
+        Stance requested = Stance.byId(payload.stance());
+        TacticalState state = TacticalStateManager.get(player.getUuid());
+
+        // Prone needs the feature on; standing up is the only transition that can
+        // put a player inside a block, so it needs the real collision check.
+        boolean allowed = config.enableStances
+                && (requested != Stance.PRONE || config.enableProne)
+                && (requested != Stance.STANDING || hasRoomToStand(player));
+
+        if (allowed) {
+            state.setStance(requested);
+            TacticalStateManager.applyPose(player);
+        }
+
+        // Always answer. A rejection snaps the client back to the stance it
+        // actually has, instead of leaving it a tick ahead of the server.
+        ServerPlayNetworking.send(player, new StanceSyncPayload(state.stance().id()));
+    }
+
+    private static void onLean(ServerPlayerEntity player, LeanPayload payload) {
+        TacticalConfig config = TacticalConfig.get();
+        TacticalState state = TacticalStateManager.get(player.getUuid());
+
+        if (!config.enableLean) {
+            state.setLean(Lean.NONE);
+            return;
+        }
+        boolean blocked = player.isTouchingWater() || player.isGliding() || player.isSpectator();
+        state.setLean(blocked ? Lean.NONE : Lean.byId(payload.lean()));
+    }
+
+    private static void onVault(ServerPlayerEntity player) {
+        TacticalConfig config = TacticalConfig.get();
+        if (!config.enableVault) {
+            return;
+        }
+        if (player.isSpectator() || player.isGliding() || player.isTouchingWater()) {
+            return;
+        }
+        if (player.getAbilities().flying) {
+            return;
+        }
+
+        TacticalState state = TacticalStateManager.get(player.getUuid());
+        if (state.vaultCooldown() > 0) {
+            return;
+        }
+
+        VaultFinder.Ledge ledge = VaultFinder.find(player.getWorld(), player);
+        if (ledge == null) {
+            return;
+        }
+
+        Vec3d look = Vec3d.fromPolar(0.0f, player.getYaw());
+        Vec3d direction = new Vec3d(look.x, 0.0, look.z).normalize();
+
+        // Enough vertical speed to clear the lip, from v = sqrt(2 * g * h).
+        double lift = Math.sqrt(2.0 * 0.08 * (ledge.height() + 0.10));
+
+        player.setVelocity(direction.x * config.vaultImpulse, lift, direction.z * config.vaultImpulse);
+        player.velocityModified = true;
+        player.fallDistance = 0.0f;
+        state.setVaultCooldown(config.vaultCooldownTicks);
+    }
+
+    private static boolean hasRoomToStand(ServerPlayerEntity player) {
+        Box box = player.getDimensions(EntityPose.STANDING).getBoxAt(player.getPos());
+        return player.getWorld().isSpaceEmpty(player, box);
+    }
+}
+
+package com.tacticalmovement;
+
+import com.tacticalmovement.client.ClientController;
+import com.tacticalmovement.client.Keybinds;
+import com.tacticalmovement.config.TacticalConfig;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.minecraft.text.Text;
+
+public final class TacticalMovementClient implements ClientModInitializer {
+    @Override
+    public void onInitializeClient() {
+        TacticalConfig.load();
+        Keybinds.register();
+        ClientController.register();
+
+        // Local reload: the config file is the client's own, so an operator
+        // permission is neither needed nor available here.
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
+                dispatcher.register(ClientCommandManager.literal("tacticalreload").executes(context -> {
+                    TacticalConfig.load();
+                    context.getSource().sendFeedback(Text.literal("Tactical Movement: config reloaded."));
+                    return 1;
+                })));
+    }
+}
+
+package com.tacticalmovement.client;
+
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
+import org.lwjgl.glfw.GLFW;
+
+/**
+ * Four bindings, each on a key vanilla leaves empty: Z, X, V and Left Alt.
+ *
+ * <p>On 1.21.6 the category is still a plain translation key string;
+ * KeyBinding.Category only arrives in 1.21.9. Every binding can be rebound in
+ * the vanilla controls screen, and none of them share a default with a vanilla
+ * action.
+ */
+public final class Keybinds {
+    public static final String CATEGORY = "category.tacticalmovement";
+
+    public static final KeyBinding LEAN_LEFT = KeyBindingHelper.registerKeyBinding(
+            new KeyBinding("key.tacticalmovement.lean_left",
+                    InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_Z, CATEGORY));
+
+    public static final KeyBinding LEAN_RIGHT = KeyBindingHelper.registerKeyBinding(
+            new KeyBinding("key.tacticalmovement.lean_right",
+                    InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_X, CATEGORY));
+
+    public static final KeyBinding CYCLE_STANCE = KeyBindingHelper.registerKeyBinding(
+            new KeyBinding("key.tacticalmovement.cycle_stance",
+                    InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_V, CATEGORY));
+
+    public static final KeyBinding VAULT = KeyBindingHelper.registerKeyBinding(
+            new KeyBinding("key.tacticalmovement.vault",
+                    InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, CATEGORY));
+
+    private Keybinds() {
+    }
+
+    /** Touching the class registers all four bindings. */
+    public static void register() {
+        // Static initialisation does the work; this method exists so the
+        // client entrypoint reads as an explicit list of setup steps.
+    }
+}
+
+package com.tacticalmovement.client;
+
+import com.tacticalmovement.config.TacticalConfig;
+import com.tacticalmovement.movement.Lean;
+import com.tacticalmovement.movement.Stance;
+import com.tacticalmovement.movement.TacticalStateManager;
+import com.tacticalmovement.network.LeanPayload;
+import com.tacticalmovement.network.StancePayload;
+import com.tacticalmovement.network.StanceSyncPayload;
+import com.tacticalmovement.network.VaultRequestPayload;
+import com.tacticalmovement.vault.VaultFinder;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.entity.EntityPose;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
+import net.minecraft.util.math.MathHelper;
+
+import java.util.HashSet;
+import java.util.Set;
+
+/**
+ * Reads the keybinds once per client tick and sends intent to the server.
+ *
+ * <p>Nothing here moves the player. The only local effects are the smoothed
+ * camera roll and a first-use hint, which are both presentation.
+ */
+public final class ClientController {
+    private static final Set<String> SHOWN_HINTS = new HashSet<>();
+
+    private static Lean sentLean = Lean.NONE;
+    private static Lean activeLean = Lean.NONE;
+    private static float leanProgress;
+    private static boolean vaultHeld;
+
+    private ClientController() {
+    }
+
+    public static void register() {
+        ClientTickEvents.END_CLIENT_TICK.register(ClientController::tick);
+
+        ClientPlayNetworking.registerGlobalReceiver(StanceSyncPayload.ID, (payload, context) ->
+                context.client().execute(() -> {
+                    ClientPlayerEntity player = context.client().player;
+                    if (player != null) {
+                        TacticalStateManager.get(player.getUuid()).setStance(Stance.byId(payload.stance()));
+                    }
+                }));
+    }
+
+    /** Current roll in degrees, read by the camera mixin. */
+    public static float leanRollDegrees() {
+        return leanProgress * (float) TacticalConfig.get().leanAngleDegrees;
+    }
+
+    /** Multiplier applied to ground speed while leaning. */
+    public static double leanSpeedFactor() {
+        TacticalConfig config = TacticalConfig.get();
+        return activeLean == Lean.NONE ? 1.0 : config.leanSpeedPenalty;
+    }
+
+    private static void tick(MinecraftClient client) {
+        ClientPlayerEntity player = client.player;
+        if (player == null || client.world == null) {
+            reset();
+            return;
+        }
+        TacticalConfig config = TacticalConfig.get();
+        tickStance(player, config);
+        tickLean(player, config);
+        tickVault(client, player, config);
+        enforcePose(player);
+    }
+
+    private static void tickStance(ClientPlayerEntity player, TacticalConfig config) {
+        if (!config.enableStances) {
+            return;
+        }
+        while (Keybinds.CYCLE_STANCE.wasPressed()) {
+            // Cycle from the synced stance, never from the local pose: vanilla
+            // rewrites the local pose every tick.
+            Stance current = TacticalStateManager.get(player.getUuid()).stance();
+            ClientPlayNetworking.send(new StancePayload(current.next(config.enableProne).id()));
+            hint(player, "stance", "hint.tacticalmovement.stance");
+        }
+    }
+
+    /**
+     * Re-applies the synced stance as a pose after vanilla has ticked the local
+     * player. The server does the same on its side; doing it here keeps the
+     * camera and hitbox correct between the server's pose updates.
+     */
+    private static void enforcePose(ClientPlayerEntity player) {
+        if (!TacticalConfig.get().enableStances || player.isTouchingWater()) {
+            return;
+        }
+        EntityPose target = switch (TacticalStateManager.get(player.getUuid()).stance()) {
+            case CROUCHED -> EntityPose.CROUCHING;
+            case PRONE -> EntityPose.SWIMMING;
+            case STANDING -> EntityPose.STANDING;
+        };
+        if (player.getPose() != target) {
+            player.setPose(target);
+        }
+    }
+
+    private static void tickLean(ClientPlayerEntity player, TacticalConfig config) {
+        Lean target = Lean.NONE;
+        if (config.enableLean && player.isOnGround()) {
+            if (Keybinds.LEAN_LEFT.isPressed()) {
+                target = Lean.LEFT;
+            } else if (Keybinds.LEAN_RIGHT.isPressed()) {
+                target = Lean.RIGHT;
+            }
+        }
+
+        activeLean = target;
+        if (target != sentLean) {
+            ClientPlayNetworking.send(new LeanPayload(target.id()));
+            sentLean = target;
+            if (target != Lean.NONE) {
+                hint(player, "lean", "hint.tacticalmovement.lean");
+            }
+        }
+
+        double smoothing = MathHelper.clamp(config.leanSmoothing, 0.05, 1.0);
+        leanProgress += (target.sign() - leanProgress) * (float) smoothing;
+    }
+
+    private static void tickVault(MinecraftClient client, ClientPlayerEntity player, TacticalConfig config) {
+        if (!config.enableVault) {
+            vaultHeld = false;
+            return;
+        }
+
+        boolean pressed = Keybinds.VAULT.isPressed();
+        boolean manual = pressed && !vaultHeld;
+        vaultHeld = pressed;
+
+        boolean contextual = client.options.jumpKey.wasPressed()
+                && client.options.forwardKey.isPressed()
+                && player.isOnGround();
+
+        if (!manual && !contextual) {
+            return;
+        }
+        if (player.isSpectator() || player.isGliding() || player.isTouchingWater()) {
+            return;
+        }
+        // Cheap local pre-check so a failed vault never costs a round trip.
+        if (VaultFinder.find(client.world, player) == null) {
+            return;
+        }
+
+        ClientPlayNetworking.send(VaultRequestPayload.INSTANCE);
+        hint(player, "vault", "hint.tacticalmovement.vault");
+    }
+
+    private static void hint(ClientPlayerEntity player, String key, String translationKey) {
+        if (!TacticalConfig.get().enableHints || !SHOWN_HINTS.add(key)) {
+            return;
+        }
+        player.sendMessage(Text.translatable(translationKey).formatted(Formatting.GRAY), true);
+    }
+
+    public static void reset() {
+        activeLean = Lean.NONE;
+        sentLean = Lean.NONE;
+        leanProgress = 0.0f;
+        vaultHeld = false;
+        MovementSmoother.reset();
+    }
+}
+
+package com.tacticalmovement.client;
+
+import com.tacticalmovement.config.TacticalConfig;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
+
+/**
+ * Smooths the per-tick movement input vector.
+ *
+ * <p>The input is in the player's local frame (x = strafe, z = forward), so
+ * easing it here keeps the feel independent of which way you are looking: a
+ * direction change curves instead of snapping, and turning while sprinting
+ * carries momentum. Airborne input is eased separately, which is the air-control
+ * value.
+ *
+ * <p>Only the input is touched, never the position, so vanilla collision,
+ * friction, ladders, water and knockback all still run exactly as before.
+ */
+public final class MovementSmoother {
+    private static Vec3d smoothed = Vec3d.ZERO;
+
+    private MovementSmoother() {
+    }
+
+    public static Vec3d smooth(ClientPlayerEntity player, Vec3d target) {
+        TacticalConfig config = TacticalConfig.get();
+        if (!config.enableWeightedMovement) {
+            smoothed = target;
+            return target;
+        }
+
+        boolean speedingUp = target.lengthSquared() > smoothed.lengthSquared();
+        double rate = player.isOnGround()
+                ? (speedingUp ? config.groundAcceleration : config.groundDeceleration)
+                : config.airControl;
+
+        double factor = MathHelper.clamp(rate, 0.0, 1.0);
+
+        smoothed = new Vec3d(
+                MathHelper.lerp(factor, smoothed.x, target.x),
+                target.y,
+                MathHelper.lerp(factor, smoothed.z, target.z));
+
+        if (smoothed.lengthSquared() < 1.0E-5) {
+            smoothed = Vec3d.ZERO;
+        }
+        return smoothed;
+    }
+
+    public static void reset() {
+        smoothed = Vec3d.ZERO;
+    }
+}
+
+package com.tacticalmovement.mixin;
+
+import com.tacticalmovement.config.TacticalConfig;
+import net.minecraft.entity.EntityDimensions;
+import net.minecraft.entity.EntityPose;
+import net.minecraft.entity.player.PlayerEntity;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+/**
+ * Purpose: let the config set the crouch and prone hitbox.
+ *
+ * <p>There is no Fabric API for entity dimensions, and no vanilla way to make a
+ * crouching player 1.4 tall or a prone player 0.6 tall. This is the smallest
+ * possible hook: it only answers for CROUCHING and SWIMMING poses, returns the
+ * vanilla value for everything else, and does nothing at all when stances are
+ * disabled.
+ *
+ * <p>Because it is pose-driven rather than state-driven, it behaves identically
+ * on the client and on a dedicated server, and a second player's client sizes
+ * your hitbox from the pose it was sent.
+ */
+@Mixin(PlayerEntity.class)
+public abstract class PlayerEntityMixin {
+    @Inject(method = "getDimensions", at = @At("HEAD"), cancellable = true)
+    private void tacticalmovement$stanceDimensions(EntityPose pose,
+                                                   CallbackInfoReturnable<EntityDimensions> cir) {
+        TacticalConfig config = TacticalConfig.get();
+        if (!config.enableStances) {
+            return;
+        }
+
+        if (pose == EntityPose.CROUCHING) {
+            cir.setReturnValue(EntityDimensions
+                    .fixed(0.6f, (float) config.crouchHeight)
+                    .withEyeHeight((float) config.crouchEyeHeight));
+        } else if (pose == EntityPose.SWIMMING) {
+            cir.setReturnValue(EntityDimensions
+                    .fixed(0.6f, (float) config.proneHeight)
+                    .withEyeHeight((float) config.proneEyeHeight));
+        }
+    }
+}
+
+package com.tacticalmovement.mixin;
+
+import com.tacticalmovement.config.TacticalConfig;
+import net.minecraft.entity.EntityPose;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+/**
+ * Purpose: stance speed.
+ *
+ * <p>Scaling the returned value instead of adding an attribute modifier means
+ * nothing has to be added and removed as the player changes stance, and no
+ * modifier leaks onto the player when the mod is removed. Vanilla's own sprint
+ * and effect modifiers are still in the attribute, so they stack normally.
+ */
+@Mixin(LivingEntity.class)
+public abstract class LivingEntityMixin {
+    @Inject(method = "getMovementSpeed", at = @At("RETURN"), cancellable = true)
+    private void tacticalmovement$stanceSpeed(CallbackInfoReturnable<Float> cir) {
+        if (!(((Object) this) instanceof PlayerEntity player)) {
+            return;
+        }
+        TacticalConfig config = TacticalConfig.get();
+        if (!config.enableStances) {
+            return;
+        }
+
+        EntityPose pose = player.getPose();
+        double factor = 1.0;
+
+        if (pose == EntityPose.CROUCHING) {
+            factor = config.crouchSpeed;
+        } else if (pose == EntityPose.SWIMMING && !player.isTouchingWater()) {
+            factor = config.proneSpeed;
+        }
+
+        if (Math.abs(factor - 1.0) > 1.0E-6) {
+            cir.setReturnValue((float) (cir.getReturnValue() * factor));
+        }
+    }
+}
+
+package com.tacticalmovement.mixin;
+
+import com.tacticalmovement.client.MovementSmoother;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.util.math.Vec3d;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
+
+/**
+ * Purpose: acceleration, deceleration and air control.
+ *
+ * <p>LivingEntity#travel receives the movement input as a parameter, so this
+ * swaps that one argument and leaves the rest of vanilla movement intact. It is
+ * registered in the client mixin config because the local player's input only
+ * exists on the client — a dedicated server never loads this class, so the
+ * server keeps vanilla physics for validation.
+ */
+@Mixin(LivingEntity.class)
+public abstract class TravelMixin {
+    @ModifyVariable(method = "travel", at = @At("HEAD"), argsOnly = true)
+    private Vec3d tacticalmovement$smoothInput(Vec3d movementInput) {
+        if (!(((Object) this) instanceof ClientPlayerEntity player)) {
+            return movementInput;
+        }
+        return MovementSmoother.smooth(player, movementInput);
+    }
+}
+
+package com.tacticalmovement.mixin;
+
+import com.tacticalmovement.client.ClientController;
+import net.minecraft.client.render.Camera;
+import org.joml.Quaternionf;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+/**
+ * Purpose: lean.
+ *
+ * <p>Minecraft's camera has no roll channel, so the only way to tilt the horizon
+ * is to post-multiply the camera quaternion by a rotation about its own forward
+ * axis. One hook, return value only, and it returns the untouched quaternion
+ * whenever the roll is zero — which is almost always.
+ *
+ * <p>Because it edits the camera rather than the world, it composes with shader
+ * packs and with other camera mods that also write to the rotation.
+ */
+@Mixin(Camera.class)
+public abstract class CameraMixin {
+    @Inject(method = "getRotation", at = @At("RETURN"), cancellable = true)
+    private void tacticalmovement$leanRoll(CallbackInfoReturnable<Quaternionf> cir) {
+        float degrees = ClientController.leanRollDegrees();
+        if (Math.abs(degrees) < 0.01f) {
+            return;
+        }
+        Quaternionf rolled = new Quaternionf(cir.getReturnValue());
+        rolled.rotateZ((float) Math.toRadians(degrees));
+        cir.setReturnValue(rolled);
+    }
+}
+ cache/restore any dependencies to improve the workflow execution time
+# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-java-with-gradle
+
+name: Java CI with Gradle
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build:
+
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up JDK 17
+      uses: actions/setup-java@v4
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+
+    # Configure Gradle for optimal use in GitHub Actions, including caching of downloaded dependencies.
+    # See: https://github.com/gradle/actions/blob/main/setup-gradle/README.md
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@af1da67850ed9a4cedd57bfd976089dd991e2582 # v4.0.0
+
+    - name: Build with Gradle Wrapper
+      run: ./gradlew build
+
+    # NOTE: The Gradle Wrapper is the default and recommended way to run Gradle (https://docs.gradle.org/current/userguide/gradle_wrapper.html).
+    # If your project does not have the Gradle Wrapper configured, you can use the following configuration to run Gradle with a specified version.
+    #
+    # - name: Setup Gradle
+    #   uses: gradle/actions/setup-gradle@af1da67850ed9a4cedd57bfd976089dd991e2582 # v4.0.0
+    #   with:
+    #     gradle-version: '8.9'
+    #
+    # - name: Build with Gradle 8.9
+    #   run: gradle build
+
+  dependency-submission:
+
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up JDK 17
+      uses: actions/setup-java@v4
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+
+    # Generates and submits a dependency graph, enabling Dependabot Alerts for all project dependencies.
+    # See: https://github.com/gradle/actions/blob/main/dependency-submission/README.md
+    - name: Generate and submit dependency graph
+      uses: gradle/actions/dependency-submission@af1da67850ed9a4cedd57bfd976089dd991e2582 # v4.0.0
